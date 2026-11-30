@@ -1,6 +1,6 @@
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
-import { availableMonitors, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+import { availableMonitors, cursorPosition, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   EVENTS,
@@ -166,6 +166,11 @@ class SlotView {
 
 // Drag (ganzes Fenster) und Klick (quittieren) für alle Pets dieses Fensters.
 window.addEventListener("mousemove", (ev) => {
+  // Nach einem nativen Drag kommt kein mouseup an: Zustand zurücksetzen, sobald die Taste nicht mehr gedrückt ist.
+  if (down && !(ev.buttons & 1)) {
+    down = null;
+    dragging = false;
+  }
   if (!down || dragging || !(ev.buttons & 1)) return;
   if (Math.hypot(ev.screenX - down.x, ev.screenY - down.y) > 8) {
     dragging = true;
@@ -176,6 +181,39 @@ window.addEventListener("mouseup", () => {
   if (down && !dragging) down.view.ack();
   down = null;
 });
+
+// ------------------------------------------------------------------ Durchklicken im transparenten Bereich
+// Das Fenster ist größer als die Sprites (Platz für Sprechblase/Tooltip). Klicks in den leeren Bereichen sollen
+// an das Fenster darunter gehen: Mausposition abfragen und Mausereignisse nur über einem Sprite annehmen.
+let ignoring = false;
+let hitBusy = false;
+async function updateClickThrough() {
+  if (hitBusy || down) return; // beim Klicken/Ziehen nichts umschalten
+  hitBusy = true;
+  try {
+    const [cur, pos, sf] = await Promise.all([cursorPosition(), win.outerPosition(), win.scaleFactor()]);
+    const x = (cur.x - pos.x) / sf;
+    const y = (cur.y - pos.y) / sf;
+    let over = false;
+    for (const el of document.querySelectorAll(".sprite")) {
+      const r = el.getBoundingClientRect();
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+        over = true;
+        break;
+      }
+    }
+    if (ignoring === over) {
+      ignoring = !over;
+      await win.setIgnoreCursorEvents(ignoring);
+    }
+  } catch {
+    /* ignore */
+  } finally {
+    hitBusy = false;
+  }
+}
+win.setIgnoreCursorEvents(true).then(() => (ignoring = true)).catch(() => {});
+window.setInterval(updateClickThrough, 50);
 
 // ------------------------------------------------------------------ Fenstergröße
 /** Setzt die Fenstergröße; bei `anchor` bleibt die Unterkante des Pets an ihrer Stelle (Größenwechsel). */
