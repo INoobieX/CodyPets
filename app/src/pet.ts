@@ -181,6 +181,8 @@ function onClaudeEvent(e: ClaudeEvent) {
     case "Notification":
       // Permission-Abfragen meldet schon PermissionRequest (sofort); Notification kommt 3-4 s später.
       if (prev?.state === "waiting") return;
+      // "idle_prompt": Claude wartet nur im Leerlauf auf die nächste Eingabe (nach ~60 s) - kein Handlungsbedarf.
+      if (e.notification_type === "idle_prompt") return;
       sessions.set(id, { ...base, state: "waiting", message: typeof e.message === "string" ? e.message : "" });
       break;
     case "Stop":
