@@ -3,12 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   EVENTS,
   getAutoHide,
+  getBubbles,
   getLayout,
   getScale,
   getSelectedPet,
   loadIndex,
   loadPet,
   setAutoHide,
+  setBubbles,
   setLayout,
   setScale,
   setSelectedPet,
@@ -71,6 +73,13 @@ scaleEl.addEventListener("input", async () => {
 const autoHideEl = document.getElementById("autohide") as HTMLInputElement;
 autoHideEl.checked = getAutoHide();
 autoHideEl.addEventListener("change", () => setAutoHide(autoHideEl.checked));
+
+const bubblesEl = document.getElementById("bubbles") as HTMLInputElement;
+bubblesEl.checked = getBubbles();
+bubblesEl.addEventListener("change", async () => {
+  setBubbles(bubblesEl.checked);
+  await emit("layout-changed");
+});
 
 const layoutEl = document.getElementById("layout") as HTMLSelectElement;
 layoutEl.value = getLayout();

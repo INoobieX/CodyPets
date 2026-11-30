@@ -1,20 +1,23 @@
 import { defineConfig } from "vite";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 // @ts-expect-error type error without @types/node package
 import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
+// Statt root (ESM-konform, von Vites nativem Config-Loader unterstützt).
+const root = dirname(fileURLToPath(import.meta.url));
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
   // Die Pet-Packs liegen im Repo-Root unter /pets und werden als statische Assets ausgeliefert
   // (z. B. /index.json, /cody/pet.json, /cody/sheet.png).
-  publicDir: resolve(__dirname, "../pets"),
+  publicDir: resolve(root, "../pets"),
 
   build: {
     rollupOptions: {
       input: {
-        main: resolve(__dirname, "index.html"),
-        settings: resolve(__dirname, "settings.html"),
+        main: resolve(root, "index.html"),
+        settings: resolve(root, "settings.html"),
       },
     },
   },

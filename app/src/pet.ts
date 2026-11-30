@@ -1,10 +1,11 @@
 import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+import { availableMonitors, getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   EVENTS,
   getAutoHide,
+  getBubbles,
   getLayout,
   getScale,
   getSelectedPet,
@@ -117,7 +118,7 @@ class SlotView {
     this.bubble.style.maxWidth = `${w - 8}px`;
     this.tip.style.maxWidth = `${w - 8}px`;
     this.bubble.textContent = d.bubble;
-    this.bubble.classList.toggle("show", !!d.bubble);
+    this.bubble.classList.toggle("show", !!d.bubble && getBubbles());
     if (!d.name) this.hideTip();
 
     if (petChanged || d.state !== this.state) {
@@ -192,10 +193,64 @@ async function resizeSelf(slots: number, anchor: boolean) {
   if (anchor && inner.height !== nh) await win.setPosition(new PhysicalPosition(pos.x, pos.y - (nh - inner.height)));
 }
 
+// ------------------------------------------------------------------ Bildschirmgrenzen
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+interface Movable {
+  outerPosition(): Promise<PhysicalPosition>;
+  outerSize(): Promise<{ width: number; height: number }>;
+  setPosition(p: PhysicalPosition): Promise<void>;
+}
+
+async function rectOf(w: Movable): Promise<Rect> {
+  const p = await w.outerPosition();
+  const s = await w.outerSize();
+  return { x: p.x, y: p.y, w: s.width, h: s.height };
+}
+
+/** Arbeitsbereich (ohne Taskleiste) des Monitors, auf dem das Rechteck am meisten liegt, sonst des nächsten. */
+async function workAreaFor(r: Rect): Promise<Rect | null> {
+  const mons = await availableMonitors();
+  let best: Rect | null = null;
+  let bestScore = -Infinity;
+  for (const m of mons) {
+    const a: Rect = { x: m.workArea.position.x, y: m.workArea.position.y, w: m.workArea.size.width, h: m.workArea.size.height };
+    const ox = Math.max(0, Math.min(r.x + r.w, a.x + a.w) - Math.max(r.x, a.x));
+    const oy = Math.max(0, Math.min(r.y + r.h, a.y + a.h) - Math.max(r.y, a.y));
+    // Überlappung zählt zuerst, bei keiner Überlappung gewinnt der Monitor mit dem kleinsten Abstand.
+    const dist = Math.hypot(r.x + r.w / 2 - (a.x + a.w / 2), r.y + r.h / 2 - (a.y + a.h / 2));
+    const score = ox * oy > 0 ? ox * oy : -dist;
+    if (score > bestScore) {
+      bestScore = score;
+      best = a;
+    }
+  }
+  return best;
+}
+
+/** Schiebt ein Fenster zurück in den sichtbaren Bereich, falls es herausgeschoben wurde. */
+async function clampWindow(w: Movable) {
+  try {
+    const r = await rectOf(w);
+    const a = await workAreaFor(r);
+    if (!a) return;
+    const x = Math.max(a.x, Math.min(r.x, a.x + a.w - r.w));
+    const y = Math.max(a.y, Math.min(r.y, a.y + a.h - r.h));
+    if (x !== r.x || y !== r.y) await w.setPosition(new PhysicalPosition(x, y));
+  } catch {
+    /* ignore */
+  }
+}
+
 let moveTimer: number | undefined;
 win.onMoved(() => {
   window.clearTimeout(moveTimer);
   moveTimer = window.setTimeout(async () => {
+    await clampWindow(win);
     if (isController) {
       invoke("save_pet_position").catch(() => {});
     } else {
@@ -217,9 +272,11 @@ if (!isController) {
     if (ev.payload.slot !== slotIdx) return;
     await view.update(ev.payload.data);
     await resizeSelf(1, false);
+    await clampWindow(win);
   });
   listen("scale-changed", async () => {
     await resizeSelf(1, true);
+    await clampWindow(win);
     if (view.data) await view.update(view.data);
   });
   emit("slot-ready", { slot: slotIdx });
@@ -385,8 +442,10 @@ async function doLayout() {
   renderRow(mainItems);
   await resizeSelf(mainItems.length, sizeAnchor);
   sizeAnchor = true;
+  if (await win.isVisible()) await clampWindow(win); // Reihe wächst nach rechts: nicht aus dem Bild laufen
 
   // Zusatzfenster im Modus "single".
+  let createdAny = false;
   const wanted = new Map<number, SlotData>();
   if (mode === "single") for (const d of datas) if (d.slot > 0) wanted.set(d.slot, d);
   for (const [slot, w] of [...slotWins]) {
@@ -397,7 +456,10 @@ async function doLayout() {
     }
   }
   for (const [slot, d] of wanted) {
-    if (!slotWins.has(slot)) await createSlotWindow(slot);
+    if (!slotWins.has(slot)) {
+      await createSlotWindow(slot);
+      createdAny = true;
+    }
     lastData.set(slot, d);
     emit("slot-update", { slot, data: d });
   }
@@ -412,6 +474,8 @@ async function doLayout() {
     await win.hide();
   }
   prevCount = datas.length;
+  // Neue Einzelfenster können über den Rand oder übereinander landen: kurz warten, dann ordnen.
+  if (createdAny) window.setTimeout(() => fixOverlaps().catch(() => {}), 800);
 }
 
 let chain: Promise<void> = Promise.resolve();
@@ -419,32 +483,45 @@ function layout() {
   chain = chain.then(doLayout).catch((e) => console.error("layout", e));
 }
 
-/** Nach Größenänderung: überlappen sich Pet-Fenster, werden sie wieder nebeneinander gesetzt. */
+/**
+ * Ordnet die Pet-Fenster im Modus "single" neu, wenn sie sich überlappen (z. B. nach einer Größenänderung
+ * oder bei neuen Fenstern): nebeneinander, am Monitorrand in die nächste Zeile umbrechend und im sichtbaren Bereich.
+ */
 async function fixOverlaps() {
   if (getLayout() !== "single") return;
-  const items: { w: { outerPosition(): Promise<PhysicalPosition>; outerSize(): Promise<{ width: number; height: number }>; setPosition(p: PhysicalPosition): Promise<void> } }[] = [];
-  if ([...sessions.values()].some((s) => s.slot === 0)) items.push({ w: win });
-  for (const [, w] of [...slotWins].sort((a, b) => a[0] - b[0])) items.push({ w });
+  const items: Movable[] = [];
+  if ([...sessions.values()].some((s) => s.slot === 0)) items.push(win);
+  for (const [, w] of [...slotWins].sort((a, b) => a[0] - b[0])) items.push(w);
   if (items.length < 2) return;
-  const rects = await Promise.all(
-    items.map(async ({ w }) => {
-      const p = await w.outerPosition();
-      const s = await w.outerSize();
-      return { x: p.x, y: p.y, w: s.width, h: s.height };
-    }),
-  );
-  let overlap = false;
-  for (let i = 0; i < rects.length; i++)
+  const rects = await Promise.all(items.map(rectOf));
+  const area = await workAreaFor(rects[0]);
+  let bad = false;
+  for (let i = 0; i < rects.length && !bad; i++) {
+    const a = rects[i];
+    if (area && (a.x < area.x || a.y < area.y || a.x + a.w > area.x + area.w || a.y + a.h > area.y + area.h)) bad = true;
     for (let j = i + 1; j < rects.length; j++) {
-      const a = rects[i];
       const b = rects[j];
-      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) overlap = true;
+      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) bad = true;
     }
-  if (!overlap) return;
+  }
+  if (!bad) return;
+
   const gap = Math.round(8 * (await win.scaleFactor()));
-  let x = rects[0].x + rects[0].w + gap;
-  for (let i = 1; i < items.length; i++) {
-    await items[i].w.setPosition(new PhysicalPosition(x, rects[0].y + rects[0].h - rects[i].h));
+  const left = area?.x ?? rects[0].x;
+  const right = area ? area.x + area.w : Infinity;
+  const total = rects.reduce((sum, r) => sum + r.w, 0) + gap * (rects.length - 1);
+  let x = Math.max(left, Math.min(rects[0].x, right - total));
+  const baseY = rects[0].y + rects[0].h; // Unterkante des ersten Fensters bleibt, weitere Zeilen wachsen nach oben
+  const rowH = Math.max(...rects.map((r) => r.h)) + gap;
+  let row = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (x + rects[i].w > right && x > left) {
+      row++;
+      x = left;
+    }
+    let y = baseY - rects[i].h - row * rowH;
+    if (area) y = Math.max(area.y, Math.min(y, area.y + area.h - rects[i].h));
+    await items[i].setPosition(new PhysicalPosition(x, y));
     x += rects[i].w + gap;
   }
 }
@@ -553,7 +630,7 @@ if (isController) {
     for (const s of sessions.values()) s.petId = "";
     layout();
   });
-  listen("layout-changed", () => layout());
+  listen("layout-changed", () => layout()); // auch nach Änderung der Sprechblasen-Einstellung
   listen("scale-changed", () => {
     layout();
     window.setTimeout(() => fixOverlaps().catch(() => {}), 500);

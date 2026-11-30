@@ -1,4 +1,7 @@
 use std::io::Read;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::thread;
 
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
@@ -26,10 +29,109 @@ fn toggle_pet(app: &AppHandle) {
     }
 }
 
-/// Kleiner HTTP-Server (nur Loopback). Nimmt `POST /event` mit JSON entgegen und
-/// leitet den Body unverändert als Tauri-Event `claude-event` an die Fenster weiter.
+/// Größtes erlaubtes Event (Body) in Bytes.
+const MAX_BODY: usize = 256 * 1024;
+/// Gleichzeitig bearbeitete Anfragen; weitere bekommen 503 (schützt vor hängenden Clients).
+const MAX_ACTIVE: usize = 16;
+
+/// Konfigurationsordner der App (hier liegt das Token, das auch das Hook-Skript liest).
+fn config_dir() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("CodyPets"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/CodyPets"))
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .map(|p| p.join("CodyPets"))
+    }
+}
+
+/// Liest das Zugriffs-Token oder legt es (zufällig, 256 Bit) neu an.
+fn load_or_create_token() -> Option<String> {
+    let dir = config_dir()?;
+    let path = dir.join("token");
+    if let Ok(t) = std::fs::read_to_string(&path) {
+        let t = t.trim().to_string();
+        if t.len() == 64 && t.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Some(t);
+        }
+    }
+    let mut buf = [0u8; 32];
+    getrandom::fill(&mut buf).ok()?;
+    let token: String = buf.iter().map(|b| format!("{b:02x}")).collect();
+    std::fs::create_dir_all(&dir).ok()?;
+    std::fs::write(&path, &token).ok()?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    }
+    Some(token)
+}
+
+/// Vergleich ohne frühen Abbruch (kein Zeit-Seitenkanal).
+fn token_eq(a: &str, b: &str) -> bool {
+    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
+fn header<'a>(req: &'a tiny_http::Request, name: &'static str) -> Option<&'a str> {
+    req.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str())
+}
+
+fn respond(req: tiny_http::Request, code: u16) {
+    let _ = req.respond(tiny_http::Response::empty(code));
+}
+
+fn handle_request(app: &AppHandle, token: &str, mut req: tiny_http::Request) {
+    let path = req.url().split('?').next().unwrap_or("").to_string();
+    let is_post = req.method() == &tiny_http::Method::Post;
+    match (is_post, path.as_str()) {
+        (true, "/event") => {
+            // Browser senden immer einen Origin-Header: Webseiten dürfen keine Events einspeisen.
+            if header(&req, "Origin").is_some() {
+                return respond(req, 403);
+            }
+            if !header(&req, "X-CodyPets-Token").is_some_and(|t| token_eq(t, token)) {
+                return respond(req, 401);
+            }
+            if !header(&req, "Content-Type").is_some_and(|c| c.starts_with("application/json")) {
+                return respond(req, 415);
+            }
+            if req.body_length().is_some_and(|n| n > MAX_BODY) {
+                return respond(req, 413);
+            }
+            let mut body = String::new();
+            let _ = req.as_reader().take(MAX_BODY as u64).read_to_string(&mut body);
+            match serde_json::from_str::<serde_json::Value>(&body) {
+                Ok(v) => {
+                    let _ = app.emit("claude-event", v);
+                    respond(req, 204);
+                }
+                Err(_) => respond(req, 400),
+            }
+        }
+        (false, "/health") => {
+            let _ = req.respond(tiny_http::Response::from_string("codypets"));
+        }
+        _ => respond(req, 404),
+    }
+}
+
+/// Kleiner HTTP-Server (nur Loopback). Nimmt `POST /event` mit JSON und Token entgegen und
+/// leitet den Body als Tauri-Event `claude-event` an die Fenster weiter.
 fn spawn_event_server(app: AppHandle) {
     thread::spawn(move || {
+        let Some(token) = load_or_create_token() else {
+            eprintln!("CodyPets: Token konnte nicht angelegt werden, Event-Server startet nicht.");
+            return;
+        };
         let addr = format!("127.0.0.1:{EVENT_PORT}");
         let server = match tiny_http::Server::http(&addr) {
             Ok(s) => s,
@@ -38,31 +140,19 @@ fn spawn_event_server(app: AppHandle) {
                 return;
             }
         };
-        for mut req in server.incoming_requests() {
-            let path = req.url().split('?').next().unwrap_or("").to_string();
-            let is_post = req.method() == &tiny_http::Method::Post;
-            match (is_post, path.as_str()) {
-                (true, "/event") => {
-                    let mut body = String::new();
-                    // Body begrenzen, damit niemand den Prozess mit riesigen Payloads füllt.
-                    let _ = req.as_reader().take(256 * 1024).read_to_string(&mut body);
-                    match serde_json::from_str::<serde_json::Value>(&body) {
-                        Ok(v) => {
-                            let _ = app.emit("claude-event", v);
-                            let _ = req.respond(tiny_http::Response::empty(204));
-                        }
-                        Err(_) => {
-                            let _ = req.respond(tiny_http::Response::empty(400));
-                        }
-                    }
-                }
-                (false, "/health") => {
-                    let _ = req.respond(tiny_http::Response::from_string("codypets"));
-                }
-                _ => {
-                    let _ = req.respond(tiny_http::Response::empty(404));
-                }
+        let active = Arc::new(AtomicUsize::new(0));
+        for req in server.incoming_requests() {
+            if active.load(Ordering::SeqCst) >= MAX_ACTIVE {
+                respond(req, 503);
+                continue;
             }
+            active.fetch_add(1, Ordering::SeqCst);
+            let (app, token, active) = (app.clone(), token.clone(), active.clone());
+            // Pro Anfrage ein Thread: ein hängender Client blockiert nicht die anderen.
+            thread::spawn(move || {
+                handle_request(&app, &token, req);
+                active.fetch_sub(1, Ordering::SeqCst);
+            });
         }
     });
 }
@@ -106,7 +196,7 @@ pub fn run() {
                 .build()?;
 
             TrayIconBuilder::with_id("main")
-                .icon(app.default_window_icon().cloned().expect("kein App-Icon"))
+                .icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .tooltip("CodyPets")
                 .menu(&menu)
                 .show_menu_on_left_click(false)

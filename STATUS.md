@@ -61,7 +61,9 @@ Linker-Problem gelöst: VS 2022 entfernt, in VS 2026 ist „Desktopentwicklung m
 - [ ] App-Autostart durch den `SessionStart`-Hook: `notify.mjs` kennt die installierte App bisher nur über `CODYPETS_EXE`. Mit dem Installer den Installationspfad zuverlässig finden.
 
 ### 3. Sicherheit und Robustheit
-- [ ] Token für den Event-Server (Datei im App-Config-Verzeichnis, vom Hook-Skript gelesen), damit nicht beliebige lokale Prozesse Events einspeisen.
+- [x] Event-Server abgesichert: Token (256 Bit, `%APPDATA%\CodyPets\token` bzw. Entsprechung unter macOS/Linux, vom Hook-Skript gelesen und als `X-CodyPets-Token` gesendet), Anfragen mit `Origin`-Header (Browser) abgelehnt, nur `application/json`, Body max. 256 KB, pro Anfrage ein Thread (max. 16 gleichzeitig). Beispiel-`curl` in der README braucht jetzt den Token-Header.
+- [x] CSP in `tauri.conf.json` gesetzt (`csp`/`devCsp`), Capabilities aufgeteilt (`default`, `pet-windows`, `pet-controller`): nur das Hauptfenster darf Fenster erzeugen/zerstören.
+- [ ] Vor dem Release: `cargo audit`, Installer signieren, 2FA fürs GitHub-Konto, Marketplace-Repo absichern.
 - [ ] Verhalten bei belegtem Port 47821 (Meldung in den Settings ist vorhanden, evtl. Fallback-Port).
 - [x] Alte Sessions aufräumen.
 
@@ -70,7 +72,8 @@ Linker-Problem gelöst: VS 2022 entfernt, in VS 2026 ist „Desktopentwicklung m
 - [ ] Sound bei „fertig“/„wartet“ (an/aus), optional Windows-Toast als Fallback.
 - [ ] Einstellungen zentral in Rust persistieren statt in `localStorage` (Pet, Größe, Sound, Autostart).
 - [ ] Echte weitere Pets (Katze, Geist …) mit eigener Figur statt Farbvarianten in `tools/gen-pets.mjs`, Pet-Pack-Format in `docs/` beschreiben.
-- [ ] Mehrere Pets: neue Einzelfenster erscheinen rechts neben dem Hauptfenster und können am Bildschirmrand aus dem Bild laufen (an Monitorgrenzen klemmen). Mit echten parallelen Claude-Sessions testen.
+- [x] Monitorgrenzen: Pet-Fenster lassen sich nicht mehr aus dem sichtbaren Bereich (Arbeitsbereich ohne Taskleiste) schieben, sie springen zurück (`clampWindow`). Einzelfenster werden bei Überlappung oder Randüberschreitung neu geordnet, am Rand mit Zeilenumbruch (`fixOverlaps`).
+- [ ] Mehrere Pets mit echten parallelen Claude-Sessions und mit zwei Monitoren testen.
 - [ ] Einstellungen (Layout, Lieblings-Pet, Größe, Slot-Positionen) liegen noch in `localStorage`, später zentral in Rust persistieren.
 - [ ] Eigenes Tray-/App-Icon statt des Tauri-Standards.
 

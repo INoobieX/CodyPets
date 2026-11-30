@@ -1,7 +1,24 @@
 // Leitet Claude-Code-Hook-Events an die lokale CodyPets-App weiter.
 // Darf Claude Code nie blockieren: kurzer Timeout, Fehler werden still geschluckt.
+import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { existsSync, openSync, readSync, fstatSync, closeSync } from "node:fs";
+import { readFileSync, existsSync, openSync, readSync, fstatSync, closeSync } from "node:fs";
+
+// Zugriffs-Token der App (liegt im Konfigurationsordner, siehe lib.rs).
+function readToken() {
+  try {
+    const home = process.env.HOME || "";
+    const dir =
+      process.platform === "win32"
+        ? join(process.env.APPDATA || "", "CodyPets")
+        : process.platform === "darwin"
+          ? join(home, "Library", "Application Support", "CodyPets")
+          : join(process.env.XDG_CONFIG_HOME || join(home, ".config"), "CodyPets");
+    return readFileSync(join(dir, "token"), "utf8").trim();
+  } catch {
+    return "";
+  }
+}
 
 const URL = `http://127.0.0.1:${process.env.CODYPETS_PORT || 47821}/event`;
 
@@ -37,7 +54,7 @@ async function post(body) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 500);
   try {
-    await fetch(URL, { method: "POST", headers: { "Content-Type": "application/json" }, body, signal: ctl.signal });
+    await fetch(URL, { method: "POST", headers: { "Content-Type": "application/json", "X-CodyPets-Token": readToken() }, body, signal: ctl.signal });
     return true;
   } catch {
     return false;

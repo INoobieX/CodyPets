@@ -82,6 +82,25 @@ export function setAutoHide(v: boolean) {
   }
 }
 
+const BUBBLES_KEY = "codypets.bubbles";
+
+/** Sprechblasen mit dem Zustand anzeigen (Standard: an). Der Name beim Hovern bleibt davon unberührt. */
+export function getBubbles(): boolean {
+  try {
+    return localStorage.getItem(BUBBLES_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setBubbles(v: boolean) {
+  try {
+    localStorage.setItem(BUBBLES_KEY, v ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
+
 export type LayoutMode = "row" | "single";
 const LAYOUT_KEY = "codypets.layout";
 

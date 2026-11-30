@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pet-controller",
+  "description": "Nur das Hauptfenster darf weitere Pet-Fenster erzeugen und steuern",
+  "windows": [
+    "pet"
+  ],
+  "permissions": [
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-destroy",
+    "core:webview:allow-create-webview-window"
+  ]
+}

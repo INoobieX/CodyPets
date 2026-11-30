@@ -71,8 +71,11 @@ npm run tauri dev              # App starten
 
 Event von Hand senden (zum Testen ohne Claude Code):
 
+Die App verlangt ein Token. Es liegt in der Datei `token` im Ordner `%APPDATA%\CodyPets` (macOS: `~/Library/Application Support/CodyPets`, Linux: `~/.config/CodyPets`):
+
 ```powershell
-curl -X POST http://127.0.0.1:47821/event -d '{"hook_event_name":"Stop","session_id":"x","cwd":"C:\\demo\\projekt"}'
+$t = (Get-Content "$env:APPDATA\CodyPets\token").Trim()
+curl.exe -X POST http://127.0.0.1:47821/event -H "Content-Type: application/json" -H "X-CodyPets-Token: $t" -d '{\"hook_event_name\":\"Stop\",\"session_id\":\"x\",\"cwd\":\"C:\\demo\\projekt\"}'
 ```
 
 ## Eigenes Pet erstellen

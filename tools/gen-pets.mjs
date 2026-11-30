@@ -269,9 +269,40 @@ function build(pet) {
     ) + "\n",
   );
   console.log(`✓ ${pet.id}: ${sheet.w}x${sheet.h}`);
+  return sheet;
 }
 
-pets.forEach(build);
+// Tray-Icon: Cody (idle, Frame 0) zugeschnitten und ganzzahlig vergrößert, quadratisch mit transparentem Rand.
+function exportTrayIcon(sheet, size = 64) {
+  let x0 = FW, y0 = FH, x1 = -1, y1 = -1;
+  for (let y = 0; y < FH; y++)
+    for (let x = 0; x < FW; x++)
+      if (sheet.buf[(y * sheet.w + x) * 4 + 3] > 0) {
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const k = Math.max(1, Math.floor(size / Math.max(w, h)));
+  const ox = Math.floor((size - w * k) / 2), oy = Math.floor((size - h * k) / 2);
+  const out = Buffer.alloc(size * size * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const si = ((y0 + y) * sheet.w + (x0 + x)) * 4;
+      for (let dy = 0; dy < k; dy++)
+        for (let dx = 0; dx < k; dx++) {
+          const di = ((oy + y * k + dy) * size + (ox + x * k + dx)) * 4;
+          sheet.buf.copy(out, di, si, si + 4);
+        }
+    }
+  const dir = join(ROOT, "app", "src-tauri", "icons");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "tray.png"), encodePng(size, size, out));
+  console.log("✓ tray.png");
+}
+
+for (const pet of pets) {
+  const sheet = build(pet);
+  if (pet.id === "cody") exportTrayIcon(sheet);
+}
 
 // Index aller Pets (jeder Ordner mit pet.json)
 const index = readdirSync(PETS_DIR, { withFileTypes: true })
