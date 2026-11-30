@@ -8,20 +8,22 @@ Stand: 2026-11-30. Diese Datei dient dazu, in einer neuen Session genau hier wei
 3. Danach startet sich das Pet automatisch, sobald ein Claude-Code-Fenster/eine Session geöffnet wird (`SessionStart`-Hook startet die App, falls sie nicht läuft). Das Skript muss dafür die installierte App finden (Installationspfad, z. B. über Registry oder festen Pfad) und braucht kein Node auf dem Nutzer-Rechner, falls möglich (sonst Node-Abhängigkeit prüfen: Claude Code bringt Node selbst mit).
 
 ## Nächster Schritt (hier weitermachen)
-- Branch `feature/release` wird per Pull Request auf `master` gemergt, danach Tag `v0.1.0` pushen (die GitHub Action baut den **Draft**-Release). In den Repo-Settings Workflow-Berechtigung „Read and write“ prüfen.
-- **Installer ist noch nicht auf einem sauberen Windows getestet.** Die Windows-Sandbox taugt dafür nicht: Der WebView2-Bootstrapper scheitert dort mit Exit Code `-2147219198` (`0x80040902`), und die Sandbox hat keinen Browser für den Offline-Installer. Test stattdessen auf einem Laptop oder in einer VM ohne Rust/Node: läuft ohne Node/Rust, PATH-Eintrag `codypets-hook`, Autostart-Eintrag, Deinstallation räumt PATH (und Autostart-Eintrag, noch ungeprüft) auf. Release erst nach diesem Test veröffentlichen (Draft bleibt Draft).
-- Installer neu gebaut am 2026-11-30 (`app/src-tauri/target/release/bundle/nsis/CodyPets_0.1.0_x64-setup.exe`, enthält den Autostart-Schalter).
+- **Erledigt (2026-11-30):** PR #2 (`feature/release`) ist auf `master` gemergt, Tag `v0.1.0` ist gepusht, die Action lief grün (Node 24, `checkout@v7`, `setup-node@v7`, `tauri-action@v1`). Es gibt einen **Draft-Release** „CodyPets v0.1.0“ mit `CodyPets_0.1.0_x64-setup.exe` (1,60 MiB) und den Quellcode-Archiven. Der Draft ist **noch nicht veröffentlicht**.
+- Marketplace und Plugin sind auf Joshuas Rechner installiert (`/plugin marketplace add INoobieX/CodyPets`, `/plugin install codypets@codypets-marketplace`). Ob der Hook greift, ist noch offen: braucht den installierten Installer (`codypets-hook` im PATH), ein neues Terminal und eine neue Claude-Code-Session.
+- **Offen vor dem Veröffentlichen:** Installer aus dem Draft auf einem sauberen Windows testen (Laptop/VM ohne Rust/Node). Die Windows-Sandbox taugt nicht: der WebView2-Bootstrapper scheitert dort mit Exit Code `-2147219198` (`0x80040902`), und es gibt keinen Browser für den Offline-Installer. Prüfen: läuft ohne Node/Rust, PATH-Eintrag `codypets-hook`, Autostart-Eintrag, Deinstallation räumt PATH (und Autostart) auf. Danach Draft veröffentlichen.
+- **Entscheidung offen:** Bundle-ID `dev.codypets.app` endet auf `.app` (Warnung beim Build, relevant für macOS). Eine Änderung verschiebt die Datenpfade der installierten App, am günstigsten vor der Veröffentlichung. Dann Draft und Tag löschen und neu taggen.
 - Falls der WebView2-Bootstrapper bei Nutzern ohne Internet/mit Proxy scheitert: in `tauri.conf.json` `webviewInstallMode` auf den eingebetteten Installer umstellen (ca. 130 MB größer).
 - `cargo audit` (2026-11-30): keine Lücken, 5 Warnungen (chrono, zbus_names, zvariant, zvariant_derive nicht gepflegt, sha2 0.11.2 yanked), kein Fix verfügbar.
+- Das Release wird nur für Windows gebaut und ist nicht signiert (SmartScreen warnt). Der Workflow setzt bei manuellem Start (`workflow_dispatch`) den Branchnamen als Tag, also besser nur über Tags `v*` releasen.
 
-## Release-Stand (Branch `feature/release`)
+## Release-Stand (v0.1.0, auf `master`)
 - [x] **Hook-Programm statt Node:** `app/src-tauri/src/bin/codypets-hook.rs` ersetzt `notify.mjs` (gelöscht). Liest Hook-JSON, ergänzt `session_title`, sendet mit Token, startet bei `SessionStart` die App (`--background`) und wartet bis 4 s, damit das erste Event ankommt. `config.rs` teilen sich App und Hook.
 - [x] **PATH statt fester Pfad:** Der NSIS-Installer (`app/src-tauri/windows/hooks.nsh`) trägt den Installationsordner in den Benutzer-PATH ein (REG_EXPAND_SZ bleibt erhalten) und entfernt ihn beim Deinstallieren. `plugin/hooks/hooks.json` ruft in Exec-Form `codypets-hook` auf (laut Doku wird in Exec-Form nur `${CLAUDE_PLUGIN_ROOT}` ersetzt, deshalb kein `%LOCALAPPDATA%`). `SessionStart` ist `async`, die anderen bleiben synchron, damit die Reihenfolge PreToolUse → PermissionRequest stimmt.
 - [x] Installer: `npm run tauri build` erzeugt `CodyPets_0.1.0_x64-setup.exe` (ca. 1,6 MB, pro Benutzer, ohne Admin, WebView2-Bootstrapper). Cody-Icons (`tauri icon` aus `app-icon.png`, erzeugt von `tools/gen-pets.mjs`).
 - [x] GitHub Action `.github/workflows/release.yml` (Tag `v*` → Draft-Release mit Installer), `LICENSE` (MIT), README mit Installationsanleitung.
 - [ ] **Auf sauberem Windows testen** (VM/Laptop ohne Node und Rust; Windows-Sandbox geht wegen WebView2 nicht): Installer, PATH-Eintrag, `/plugin install`, neues Terminal, Session starten → Pet erscheint, Deinstallation entfernt den PATH-Eintrag.
 - [ ] Prüfen, ob Claude Code (Windows-Terminal-Tab) nach der Installation den neuen PATH sieht (ggf. Terminal neu starten, in README vermerkt).
-- [ ] Ersten Release `v0.1.0` taggen und veröffentlichen, Installer signieren (SmartScreen), macOS/Linux später.
+- [~] Release `v0.1.0`: getaggt, Draft mit Installer existiert, Veröffentlichung nach dem Test offen. Installer signieren (SmartScreen), macOS/Linux später.
 
 ## Entscheidungen (schon getroffen)
 - **Name:** CodyPets, Repo: https://github.com/INoobieX/CodyPets (lokaler Pfad je nach Rechner, z. B. `C:\Entwicklung\CodyPets`).
