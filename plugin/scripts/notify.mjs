@@ -1,7 +1,7 @@
 // Leitet Claude-Code-Hook-Events an die lokale CodyPets-App weiter.
 // Darf Claude Code nie blockieren: kurzer Timeout, Fehler werden still geschluckt.
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, openSync, readSync, fstatSync, closeSync } from "node:fs";
 
 const URL = `http://127.0.0.1:${process.env.CODYPETS_PORT || 47821}/event`;
 
@@ -9,6 +9,28 @@ async function readStdin() {
   const chunks = [];
   for await (const c of process.stdin) chunks.push(c);
   return Buffer.concat(chunks).toString("utf8");
+}
+
+// Liest den automatischen Session-Titel ("ai-title") aus dem Ende des Transkripts.
+function readTitle(path) {
+  try {
+    const fd = openSync(path, "r");
+    try {
+      const size = fstatSync(fd).size;
+      const len = Math.min(size, 512 * 1024);
+      const buf = Buffer.alloc(len);
+      readSync(fd, buf, 0, len, size - len);
+      const re = /"aiTitle":"((?:[^"\\]|\\.)*)"/g;
+      const text = buf.toString("utf8");
+      let m, last;
+      while ((m = re.exec(text))) last = m[1];
+      return last ? JSON.parse(`"${last}"`) : undefined;
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    return undefined;
+  }
 }
 
 async function post(body) {
@@ -29,7 +51,12 @@ try {
   if (raw) {
     let evt = {};
     try { evt = JSON.parse(raw); } catch {}
-    const ok = await post(raw);
+    let body = raw;
+    if (typeof evt.transcript_path === "string") {
+      const title = readTitle(evt.transcript_path);
+      if (title) body = JSON.stringify({ ...evt, session_title: title });
+    }
+    const ok = await post(body);
     // App nicht erreichbar: bei SessionStart optional starten (Pfad per CODYPETS_EXE).
     const exe = process.env.CODYPETS_EXE;
     if (!ok && evt.hook_event_name === "SessionStart" && exe && existsSync(exe)) {

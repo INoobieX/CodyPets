@@ -4,5 +4,29 @@
     "name": "Cody",
     "author": "CodyPets",
     "description": "Der kleine Coding-Roboter."
+  },
+  {
+    "id": "minty",
+    "name": "Minty",
+    "author": "CodyPets",
+    "description": "Cody in Mint."
+  },
+  {
+    "id": "pinky",
+    "name": "Pinky",
+    "author": "CodyPets",
+    "description": "Cody in Rosa."
+  },
+  {
+    "id": "sunny",
+    "name": "Sunny",
+    "author": "CodyPets",
+    "description": "Cody in Gelb."
+  },
+  {
+    "id": "violet",
+    "name": "Violet",
+    "author": "CodyPets",
+    "description": "Cody in Violett."
   }
 ]

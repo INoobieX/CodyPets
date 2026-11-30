@@ -3,14 +3,17 @@ import { invoke } from "@tauri-apps/api/core";
 import {
   EVENTS,
   getAutoHide,
+  getLayout,
   getScale,
   getSelectedPet,
   loadIndex,
   loadPet,
   setAutoHide,
+  setLayout,
   setScale,
   setSelectedPet,
   type ClaudeEvent,
+  type LayoutMode,
 } from "./shared";
 
 const petsEl = document.getElementById("pets") as HTMLDivElement;
@@ -69,7 +72,28 @@ const autoHideEl = document.getElementById("autohide") as HTMLInputElement;
 autoHideEl.checked = getAutoHide();
 autoHideEl.addEventListener("change", () => setAutoHide(autoHideEl.checked));
 
+const layoutEl = document.getElementById("layout") as HTMLSelectElement;
+layoutEl.value = getLayout();
+layoutEl.addEventListener("change", async () => {
+  setLayout(layoutEl.value as LayoutMode);
+  await emit("layout-changed");
+});
+
 // ------------------------------------------------------------------ Test-Buttons
+let testCount = 0;
+const testIds: string[] = [];
+document.getElementById("addSession")!.addEventListener("click", () => {
+  const n = ++testCount;
+  const id = `settings-test-${n}`;
+  testIds.push(id);
+  const base = { session_id: id, cwd: `C:\\demo\\projekt-${n}`, session_title: n % 2 ? `Test-Session ${n}` : undefined };
+  emit(EVENTS.claude, { ...base, hook_event_name: "SessionStart" });
+  emit(EVENTS.claude, { ...base, hook_event_name: "UserPromptSubmit" });
+});
+document.getElementById("endSessions")!.addEventListener("click", () => {
+  for (const id of [...testIds, "settings-test"]) emit(EVENTS.claude, { hook_event_name: "SessionEnd", session_id: id });
+  testIds.length = 0;
+});
 document.querySelectorAll<HTMLButtonElement>("button[data-test]").forEach((b) => {
   b.addEventListener("click", () => {
     const payload: ClaudeEvent = {
@@ -86,7 +110,7 @@ document.querySelectorAll<HTMLButtonElement>("button[data-test]").forEach((b) =>
 let lastEvent: { name: string; at: number } | null = null;
 
 listen<ClaudeEvent>(EVENTS.claude, (ev) => {
-  if (ev.payload.session_id === "settings-test") return;
+  if (ev.payload.session_id?.startsWith("settings-test")) return;
   lastEvent = { name: ev.payload.hook_event_name ?? "?", at: Date.now() };
   updateStatus(true);
 });

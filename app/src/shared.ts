@@ -23,6 +23,7 @@ export interface ClaudeEvent {
   session_id?: string;
   cwd?: string;
   message?: string;
+  session_title?: string;
   [key: string]: unknown;
 }
 
@@ -80,6 +81,33 @@ export function setAutoHide(v: boolean) {
     /* ignore */
   }
 }
+
+export type LayoutMode = "row" | "single";
+const LAYOUT_KEY = "codypets.layout";
+
+/** "row": alle Pets in einem Fenster nebeneinander, "single": jedes Pet ein eigenes Fenster. */
+export function getLayout(): LayoutMode {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === "single" ? "single" : "row";
+  } catch {
+    return "row";
+  }
+}
+
+export function setLayout(v: LayoutMode) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, v);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Frame-Größe der Pets (alle Pets nutzen derzeit 18x18). */
+export const FRAME = 18;
+/** Breite eines Pet-Slots in logischen Pixeln (wächst mit der Pet-Größe, Platz für die Sprechblase). */
+export const slotWidth = (scale: number) => Math.max(FRAME * scale + 24, 150);
+/** Fensterhöhe: Sprite plus Platz für Sprechblase/Tooltip (bis 3 Zeilen). */
+export const windowHeight = (scale: number) => FRAME * scale + 84;
 
 export async function loadIndex(): Promise<PetInfo[]> {
   const res = await fetch("/index.json");
