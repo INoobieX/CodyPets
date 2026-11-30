@@ -7,6 +7,15 @@ Stand: 2026-11-30. Diese Datei dient dazu, in einer neuen Session genau hier wei
 2. Einmalig in Claude Code das Plugin installieren (`/plugin marketplace add INoobieX/CodyPets`, dann `/plugin install codypets`).
 3. Danach startet sich das Pet automatisch, sobald ein Claude-Code-Fenster/eine Session geöffnet wird (`SessionStart`-Hook startet die App, falls sie nicht läuft). Das Skript muss dafür die installierte App finden (Installationspfad, z. B. über Registry oder festen Pfad) und braucht kein Node auf dem Nutzer-Rechner, falls möglich (sonst Node-Abhängigkeit prüfen: Claude Code bringt Node selbst mit).
 
+## Release-Stand (Branch `feature/release`)
+- [x] **Hook-Programm statt Node:** `app/src-tauri/src/bin/codypets-hook.rs` ersetzt `notify.mjs` (gelöscht). Liest Hook-JSON, ergänzt `session_title`, sendet mit Token, startet bei `SessionStart` die App (`--background`) und wartet bis 4 s, damit das erste Event ankommt. `config.rs` teilen sich App und Hook.
+- [x] **PATH statt fester Pfad:** Der NSIS-Installer (`app/src-tauri/windows/hooks.nsh`) trägt den Installationsordner in den Benutzer-PATH ein (REG_EXPAND_SZ bleibt erhalten) und entfernt ihn beim Deinstallieren. `plugin/hooks/hooks.json` ruft in Exec-Form `codypets-hook` auf (laut Doku wird in Exec-Form nur `${CLAUDE_PLUGIN_ROOT}` ersetzt, deshalb kein `%LOCALAPPDATA%`). `SessionStart` ist `async`, die anderen bleiben synchron, damit die Reihenfolge PreToolUse → PermissionRequest stimmt.
+- [x] Installer: `npm run tauri build` erzeugt `CodyPets_0.1.0_x64-setup.exe` (ca. 1,6 MB, pro Benutzer, ohne Admin, WebView2-Bootstrapper). Cody-Icons (`tauri icon` aus `app-icon.png`, erzeugt von `tools/gen-pets.mjs`).
+- [x] GitHub Action `.github/workflows/release.yml` (Tag `v*` → Draft-Release mit Installer), `LICENSE` (MIT), README mit Installationsanleitung.
+- [ ] **Auf sauberem Windows testen** (Windows Sandbox/VM ohne Node und Rust): Installer, PATH-Eintrag, `/plugin install`, neues Terminal, Session starten → Pet erscheint, Deinstallation entfernt den PATH-Eintrag.
+- [ ] Prüfen, ob Claude Code (Windows-Terminal-Tab) nach der Installation den neuen PATH sieht (ggf. Terminal neu starten, in README vermerkt).
+- [ ] Ersten Release `v0.1.0` taggen und veröffentlichen, Installer signieren (SmartScreen), macOS/Linux später.
+
 ## Entscheidungen (schon getroffen)
 - **Name:** CodyPets, Repo: https://github.com/INoobieX/CodyPets (lokaler Pfad je nach Rechner, z. B. `C:\Entwicklung\CodyPets`).
 - **Stack:** Tauri 2 (Rust + Vite/TypeScript, kein Framework). Windows zuerst, macOS/Linux später.
@@ -56,9 +65,9 @@ Linker-Problem gelöst: VS 2022 entfernt, in VS 2026 ist „Desktopentwicklung m
 - [x] (erledigt, `claude plugin validate` ok) `plugin/.claude-plugin/plugin.json` und `.claude-plugin/marketplace.json` im Repo-Root, damit `/plugin marketplace add` und `/plugin install codypets` funktionieren. Manifest-Format vorher in der Claude-Code-Doku prüfen.
 - [x] Tool-Hooks (siehe oben). Offen: Falls Claude Code durch die zusätzlichen Node-Starts träge wird, Hooks asynchron stellen.
 - [ ] Rust-Command oder Tray-Menüpunkt „Mit Claude Code verbinden“, der die Hooks in `~/.claude/settings.json` einträgt oder prüft (für Nutzer ohne Plugin). Vorhandene Einstellungen nicht überschreiben, sondern mergen.
-- [ ] README: Installationszeile `/plugin install codypets --marketplace <owner>/<repo>` ergänzen (Validator warnt sonst).
+- [x] README: Installationszeile ergänzt.
 - [x] Ende-zu-Ende-Test mit echter interaktiver Session (`claude --plugin-dir ./plugin`) bestätigt.
-- [ ] App-Autostart durch den `SessionStart`-Hook: `notify.mjs` kennt die installierte App bisher nur über `CODYPETS_EXE`. Mit dem Installer den Installationspfad zuverlässig finden.
+- [x] App-Autostart durch den `SessionStart`-Hook: `codypets-hook` liegt neben `codypets.exe` und startet sie (siehe Release-Stand).
 
 ### 3. Sicherheit und Robustheit
 - [x] Event-Server abgesichert: Token (256 Bit, `%APPDATA%\CodyPets\token` bzw. Entsprechung unter macOS/Linux, vom Hook-Skript gelesen und als `X-CodyPets-Token` gesendet), Anfragen mit `Origin`-Header (Browser) abgelehnt, nur `application/json`, Body max. 256 KB, pro Anfrage ein Thread (max. 16 gleichzeitig). Beispiel-`curl` in der README braucht jetzt den Token-Header.
@@ -68,18 +77,18 @@ Linker-Problem gelöst: VS 2022 entfernt, in VS 2026 ist „Desktopentwicklung m
 - [x] Alte Sessions aufräumen.
 
 ### 4. Funktionsumfang und Polish
-- [ ] Autostart (`tauri-plugin-autostart`), Schalter in den Settings.
+- [x] Autostart (`tauri-plugin-autostart`): Schalter in den Einstellungen, Standard aus. Start mit `--background`, also unsichtbar im Tray. Im Dev-Modus trägt er den Debug-Build ein, zum Testen den Release-Build installieren.
 - [ ] Sound bei „fertig“/„wartet“ (an/aus), optional Windows-Toast als Fallback.
 - [ ] Einstellungen zentral in Rust persistieren statt in `localStorage` (Pet, Größe, Sound, Autostart).
 - [ ] Echte weitere Pets (Katze, Geist …) mit eigener Figur statt Farbvarianten in `tools/gen-pets.mjs`, Pet-Pack-Format in `docs/` beschreiben.
 - [x] Monitorgrenzen: Pet-Fenster lassen sich nicht mehr aus dem sichtbaren Bereich (Arbeitsbereich ohne Taskleiste) schieben, sie springen zurück (`clampWindow`). Einzelfenster werden bei Überlappung oder Randüberschreitung neu geordnet, am Rand mit Zeilenumbruch (`fixOverlaps`).
 - [ ] Mehrere Pets mit echten parallelen Claude-Sessions und mit zwei Monitoren testen.
 - [ ] Einstellungen (Layout, Lieblings-Pet, Größe, Slot-Positionen) liegen noch in `localStorage`, später zentral in Rust persistieren.
-- [ ] Eigenes Tray-/App-Icon statt des Tauri-Standards.
+- [x] Eigenes Tray-/App-Icon (Cody).
 
 ### 5. Release
 - [x] Root-`.gitignore`, erster Commit, GitHub-Repo angelegt.
-- [ ] Installer (MSI/NSIS) per GitHub Actions bauen, Releases, Lizenz wählen.
+- [x] Installer (NSIS) per GitHub Actions, Lizenz MIT (Releases: siehe Release-Stand).
 - [ ] README mit Demo-GIF und Installationsanleitung finalisieren.
 - [ ] macOS/Linux testen (Transparenz, Always-on-top, Tray).
 

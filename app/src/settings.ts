@@ -81,6 +81,16 @@ bubblesEl.addEventListener("change", async () => {
   await emit("layout-changed");
 });
 
+const autostartEl = document.getElementById("autostart") as HTMLInputElement;
+invoke<boolean>("autostart_enabled").then((on) => (autostartEl.checked = on)).catch(() => {});
+autostartEl.addEventListener("change", async () => {
+  try {
+    await invoke("set_autostart", { enabled: autostartEl.checked });
+  } catch {
+    autostartEl.checked = !autostartEl.checked; // Umschalten fehlgeschlagen: Anzeige zurücksetzen
+  }
+});
+
 const layoutEl = document.getElementById("layout") as HTMLSelectElement;
 layoutEl.value = getLayout();
 layoutEl.addEventListener("change", async () => {

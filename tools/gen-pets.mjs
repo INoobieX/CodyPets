@@ -299,9 +299,43 @@ function exportTrayIcon(sheet, size = 64) {
   console.log("✓ tray.png");
 }
 
+// App-Icon (Quelle für `tauri icon`): Cody auf dunklem, abgerundetem Quadrat, 1024x1024.
+function exportAppIcon(sheet, size = 1024) {
+  let x0 = FW, y0 = FH, x1 = -1, y1 = -1;
+  for (let y = 0; y < FH; y++)
+    for (let x = 0; x < FW; x++)
+      if (sheet.buf[(y * sheet.w + x) * 4 + 3] > 0) {
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      }
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const k = Math.floor((size * 0.7) / Math.max(w, h));
+  const ox = Math.floor((size - w * k) / 2), oy = Math.floor((size - h * k) / 2);
+  const out = Buffer.alloc(size * size * 4);
+  const bg = hex("#14213d");
+  const r = size * 0.22;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      // Rundung der Ecken
+      const cx = Math.min(Math.max(x, r), size - r), cy = Math.min(Math.max(y, r), size - r);
+      if (Math.hypot(x - cx, y - cy) > r) continue;
+      const i = (y * size + x) * 4;
+      out[i] = bg[0]; out[i + 1] = bg[1]; out[i + 2] = bg[2]; out[i + 3] = 255;
+      const px = Math.floor((x - ox) / k), py = Math.floor((y - oy) / k);
+      if (x >= ox && y >= oy && px < w && py < h) {
+        const si = ((y0 + py) * sheet.w + (x0 + px)) * 4;
+        if (sheet.buf[si + 3] > 0) sheet.buf.copy(out, i, si, si + 4);
+      }
+    }
+  writeFileSync(join(ROOT, "app", "src-tauri", "app-icon.png"), encodePng(size, size, out));
+  console.log("✓ app-icon.png");
+}
+
 for (const pet of pets) {
   const sheet = build(pet);
-  if (pet.id === "cody") exportTrayIcon(sheet);
+  if (pet.id === "cody") {
+    exportTrayIcon(sheet);
+    exportAppIcon(sheet);
+  }
 }
 
 // Index aller Pets (jeder Ordner mit pet.json)
