@@ -2,114 +2,116 @@
 
 # CodyPets
 
-<img src="docs/img/pets.gif" alt="Cody und seine Farbvarianten Minty, Pinky, Sunny und Violet" width="612">
+<img src="docs/img/pets.gif" alt="Cody and his color variants Minty, Pinky, Sunny and Violet" width="612">
 
-**Ein kleines Pixel-Art-Pet auf deinem Desktop, das dir Bescheid gibt, wenn [Claude Code](https://claude.com/claude-code) fertig ist oder auf dich wartet.**
+**English** · [Deutsch](README.de.md)
+
+**A tiny pixel-art pet on your desktop that tells you when [Claude Code](https://claude.com/claude-code) is done or waiting for you.**
 
 </div>
 
-Das Pet liegt immer im Vordergrund, lässt sich frei verschieben und reagiert live auf das, was in deinen Claude-Code-Sitzungen passiert. So kannst du in Ruhe etwas anderes tun, statt die Konsole im Auge zu behalten.
+The pet stays on top of your windows, can be dragged anywhere, and reacts live to what happens in your Claude Code sessions. Do something else while Claude works instead of watching the terminal.
 
-## Einrichtung in 2 Schritten (Windows)
+## Setup in 2 steps (Windows)
 
-**1. App herunterladen und installieren**
-&nbsp;&nbsp;&nbsp;&nbsp;➜ [**CodyPets_x64-setup.exe von der neuesten Release laden**](https://github.com/INoobieX/CodyPets/releases/latest) und ausführen. Keine Administratorrechte, kein Node, kein Rust nötig.
+**1. Download and install the app**
+&nbsp;&nbsp;&nbsp;&nbsp;➜ [**Get CodyPets_x64-setup.exe from the latest release**](https://github.com/INoobieX/CodyPets/releases/latest) and run it. No admin rights, no Node, no Rust required.
 
-**2. Plugin in Claude Code installieren** (einmalig)
+**2. Install the plugin in Claude Code** (once)
 
 ```
 /plugin marketplace add INoobieX/CodyPets
 /plugin install codypets@codypets-marketplace
 ```
 
-Danach einmal ein neues Terminal öffnen. Ab jetzt erscheint das Pet automatisch, sobald du eine Claude-Code-Session startest, und verschwindet, wenn die letzte endet.
+Then open a new terminal once. From now on the pet appears automatically when you start a Claude Code session and disappears when the last one ends.
 
-> **Hinweis:** Der Installer ist noch nicht signiert. Windows zeigt dann „Der Computer wurde durch Windows geschützt“: **Weitere Informationen → Trotzdem ausführen**.
-> Deinstallieren: Windows-Einstellungen → Apps → CodyPets, und in Claude Code `/plugin uninstall codypets`.
+> **Note:** The installer is not code-signed yet, so Windows may show "Windows protected your PC": click **More info → Run anyway**.
+> Uninstall: Windows Settings → Apps → CodyPets, and `/plugin uninstall codypets` in Claude Code.
 >
-> Status: Frühe Version, nur Windows. Siehe [STATUS.md](STATUS.md).
+> Status: early version, Windows only. See [STATUS.md](STATUS.md) (German).
 
-## Was es kann
+## What it does
 
-| Das Pet | Wenn Claude Code … |
+| The pet | When Claude Code … |
 |:---:|---|
-| <img src="docs/img/cody-idle.gif" width="72" alt="Cody ruht"> | **bereit ist**: Cody ruht sich aus. |
-| <img src="docs/img/cody-working.gif" width="72" alt="Cody arbeitet"> | **arbeitet**: Cody tippt, mit animierten Denkpunkten. |
-| <img src="docs/img/cody-waiting.gif" width="72" alt="Cody wartet"> | **eine Erlaubnis braucht oder auf dich wartet**: Cody winkt, zeigt ein „!“ und eine Sprechblase. |
-| <img src="docs/img/cody-done.gif" width="72" alt="Cody jubelt"> | **fertig ist**: Cody jubelt, Sprechblase „Projektname: fertig!“. |
-| <img src="docs/img/cody-error.gif" width="72" alt="Cody ist betreten"> | **mit einem Fehler abbricht**: Cody schaut betreten. |
+| <img src="docs/img/cody-idle.gif" width="72" alt="Cody resting"> | **is ready**: Cody takes a break. |
+| <img src="docs/img/cody-working.gif" width="72" alt="Cody working"> | **is working**: Cody types, with animated thinking dots. |
+| <img src="docs/img/cody-waiting.gif" width="72" alt="Cody waiting"> | **needs permission or is waiting for you**: Cody waves, shows a "!" and a speech bubble. |
+| <img src="docs/img/cody-done.gif" width="72" alt="Cody cheering"> | **is finished**: Cody cheers, bubble "project: done!". |
+| <img src="docs/img/cody-error.gif" width="72" alt="Cody looking sad"> | **stops with an error**: Cody looks dejected. |
 
-- **Mehrere Sitzungen:** Pro Claude-Session wird ein Zustand geführt. Jede Session bekommt ein eigenes Pet (in einer Reihe oder als einzelne Fenster). Der Name der Session erscheint, wenn du kurz über das Pet hoverst.
-- **Klick aufs Pet** quittiert „fertig“, „Fehler“ und „wartet“. Ziehen verschiebt es, die Position wird gespeichert.
-- **Tray-Icon** mit Menü: Einstellungen, Pet ein-/ausblenden, Beenden.
-- **Einstellungs-GUI:** Pet aussuchen, Größe ändern, Zustände testen, Verbindungsstatus zu Claude Code ansehen.
-- **Pet-Packs:** Pets sind einfache Ordner mit Sprite-Sheet und `pet.json`, damit andere eigene Pets beisteuern können.
+- **Multiple sessions:** Each Claude session gets its own state and its own pet (in one row or as separate windows). Hover over a pet to see the session name.
+- **Click the pet** to acknowledge "done", "error" and "waiting". Drag to move it, the position is remembered.
+- **Tray icon** with menu: settings, show/hide pet, quit.
+- **Settings window:** pick a pet, change its size, test the states, check the connection to Claude Code.
+- **Pet packs:** pets are plain folders with a sprite sheet and a `pet.json`, so others can contribute their own.
 
-## So funktioniert es
+## How it works
 
 ```
-Claude Code ──Hook──▶ codypets-hook ──HTTP POST──▶ CodyPets-App (127.0.0.1:47821)
- (Stop, Notification,   (kleines Programm,           │
-  UserPromptSubmit …)    startet App bei Bedarf)    ▼
-                                           Pet-Fenster + Tray + Settings
+Claude Code ──hook──▶ codypets-hook ──HTTP POST──▶ CodyPets app (127.0.0.1:47821)
+ (Stop, Notification,   (tiny program,               │
+  UserPromptSubmit …)    starts the app if needed)   ▼
+                                           pet window + tray + settings
 ```
 
-1. Claude Code ruft bei Events (Hooks) das kleine Programm `codypets-hook` auf und übergibt JSON per stdin (`session_id`, `cwd`, Event-Name …). Es wird mit der App installiert und liegt im PATH.
-2. Das Programm schickt das Event mit einem Token an die lokale App und startet sie bei `SessionStart`, falls sie nicht läuft. Der Server lauscht nur auf Loopback.
-3. Die App wertet die Events pro Session aus und animiert das Pet.
+1. On events (hooks), Claude Code runs the small program `codypets-hook` and passes JSON via stdin (`session_id`, `cwd`, event name …). It is installed with the app and lives on your PATH.
+2. The program sends the event with a token to the local app and starts it on `SessionStart` if it is not running. The server listens on loopback only.
+3. The app tracks the events per session and animates the pet.
 
-Das Plugin (Ordner `plugin/`) bringt nur die Hook-Konfiguration mit. Die App und das Hook-Programm kommen mit dem Installer.
+The plugin (folder `plugin/`) only contains the hook configuration. The app and the hook program come with the installer.
 
-## Projektstruktur
+## Project structure
 
 ```
 CodyPets/
-├─ app/                 Tauri-2-App (Rust-Kern + Web-UI mit Vite/TypeScript)
-│  ├─ src-tauri/        Tray, Fenster, Event-Server (tiny_http), Single-Instance, Hook-Programm (src/bin)
-│  ├─ src/              Pet-Renderer (pet.ts) und Settings-GUI (settings.ts)
-│  ├─ index.html        Pet-Fenster (transparent, always on top)
-│  └─ settings.html     Einstellungsfenster
-├─ pets/                Pet-Packs (cody/ mit pet.json + sheet.png, index.json)
-├─ tools/gen-pets.mjs   Generiert die Pixel-Art-Sprites per Skript
-├─ tools/gen-docs.mjs   Erzeugt die animierten GIFs der README (docs/img)
-├─ plugin/              Claude-Code-Plugin mit Hooks
-└─ STATUS.md            Aktueller Stand und nächste Schritte
+├─ app/                 Tauri 2 app (Rust core + web UI with Vite/TypeScript)
+│  ├─ src-tauri/        Tray, windows, event server (tiny_http), single instance, hook program (src/bin)
+│  ├─ src/              Pet renderer (pet.ts) and settings UI (settings.ts)
+│  ├─ index.html        Pet window (transparent, always on top)
+│  └─ settings.html     Settings window
+├─ pets/                Pet packs (cody/ with pet.json + sheet.png, index.json)
+├─ tools/gen-pets.mjs   Generates the pixel-art sprites by script
+├─ tools/gen-docs.mjs   Generates the animated GIFs of this README (docs/img)
+├─ plugin/              Claude Code plugin with hooks
+└─ STATUS.md            Current state and next steps (German)
 ```
 
-## Entwickeln
+## Development
 
-Voraussetzungen (Windows): Node 20+, Rust (`rustup`), Visual Studio mit Workload „Desktopentwicklung mit C++“ (MSVC + Windows SDK), WebView2.
+Requirements (Windows): Node 20+, Rust (`rustup`), Visual Studio with the "Desktop development with C++" workload (MSVC + Windows SDK), WebView2.
 
 ```powershell
-node tools/gen-pets.mjs        # Sprites neu erzeugen
-node tools/gen-docs.mjs        # GIFs für die README neu erzeugen (docs/img)
+node tools/gen-pets.mjs        # regenerate sprites
+node tools/gen-docs.mjs        # regenerate README GIFs (docs/img)
 cd app
 npm install
-npm run tauri dev              # App starten
+npm run tauri dev              # run the app
 ```
 
-Das Plugin braucht `codypets-hook` im PATH. Zum Entwickeln einmal `cargo build --bin codypets-hook` ausführen und `app\src-tauri\target\debug` in den PATH aufnehmen. Dann `claude --plugin-dir ./plugin`.
+The plugin needs `codypets-hook` on your PATH. For development, run `cargo build --bin codypets-hook` once and add `app\src-tauri\target\debug` to your PATH. Then run `claude --plugin-dir ./plugin`.
 
-Installer bauen: `cd app; npm run tauri build` (Ergebnis unter `app/src-tauri/target/release/bundle/nsis`). Ein Release entsteht automatisch, wenn du ein Tag `v*` pushst (GitHub Action `.github/workflows/release.yml`).
+Build the installer: `cd app; npm run tauri build` (output in `app/src-tauri/target/release/bundle/nsis`). A release is created automatically when you push a `v*` tag (GitHub Action `.github/workflows/release.yml`).
 
-Event von Hand senden (zum Testen ohne Claude Code):
+Send an event by hand (to test without Claude Code):
 
-Die App verlangt ein Token. Es liegt in der Datei `token` im Ordner `%APPDATA%\CodyPets` (macOS: `~/Library/Application Support/CodyPets`, Linux: `~/.config/CodyPets`):
+The app requires a token. It is stored in the file `token` in `%APPDATA%\CodyPets` (macOS: `~/Library/Application Support/CodyPets`, Linux: `~/.config/CodyPets`):
 
 ```powershell
 $t = (Get-Content "$env:APPDATA\CodyPets\token").Trim()
-curl.exe -X POST http://127.0.0.1:47821/event -H "Content-Type: application/json" -H "X-CodyPets-Token: $t" -d '{\"hook_event_name\":\"Stop\",\"session_id\":\"x\",\"cwd\":\"C:\\demo\\projekt\"}'
+curl.exe -X POST http://127.0.0.1:47821/event -H "Content-Type: application/json" -H "X-CodyPets-Token: $t" -d '{\"hook_event_name\":\"Stop\",\"session_id\":\"x\",\"cwd\":\"C:\\demo\\project\"}'
 ```
 
-## Eigenes Pet erstellen
+## Create your own pet
 
-Ein Pet ist ein Ordner in `pets/<id>/`:
+A pet is a folder `pets/<id>/`:
 
-- `sheet.png`: Sprite-Sheet. Zeilen sind Zustände (`idle`, `working`, `waiting`, `done`, `error`), Spalten sind Frames.
-- `pet.json`: Name, Autor, Frame-Größe und je Zustand `row`, `frames`, `fps`.
+- `sheet.png`: sprite sheet. Rows are states (`idle`, `working`, `waiting`, `done`, `error`), columns are frames.
+- `pet.json`: name, author, frame size and, per state, `row`, `frames` and `fps`.
 
-`node tools/gen-pets.mjs` zeigt, wie Cody aus Pixel-Matrizen erzeugt wird. Das Format wird noch dokumentiert.
+`node tools/gen-pets.mjs` shows how Cody is generated from pixel matrices. The format will be documented in more detail.
 
-## Lizenz
+## License
 
-MIT, siehe [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
