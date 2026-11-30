@@ -1,0 +1,38 @@
+{
+  "id": "pinky",
+  "name": "Pinky",
+  "author": "CodyPets",
+  "description": "Cody in Rosa.",
+  "sheet": "sheet.png",
+  "frame": [
+    18,
+    18
+  ],
+  "states": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 3
+    },
+    "working": {
+      "row": 1,
+      "frames": 4,
+      "fps": 6
+    },
+    "waiting": {
+      "row": 2,
+      "frames": 4,
+      "fps": 5
+    },
+    "done": {
+      "row": 3,
+      "frames": 4,
+      "fps": 5
+    },
+    "error": {
+      "row": 4,
+      "frames": 4,
+      "fps": 8
+    }
+  }
+}

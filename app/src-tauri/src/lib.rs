@@ -88,7 +88,10 @@ pub fn run() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(tauri_plugin_window_state::StateFlags::POSITION)
-                .with_denylist(&["settings"])
+                .with_denylist(&[
+                    "settings", "pet-1", "pet-2", "pet-3", "pet-4", "pet-5", "pet-6", "pet-7", "pet-8", "pet-9",
+                    "pet-10", "pet-11",
+                ])
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![event_port, save_pet_position])

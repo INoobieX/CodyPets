@@ -218,12 +218,41 @@ const cody = {
   },
 };
 
+// ---------------------------------------------------------------- Varianten (Farbtausch von Cody)
+function variant(id, name, description, swaps) {
+  return {
+    id,
+    name,
+    author: "CodyPets",
+    description,
+    states: cody.states,
+    draw: cody.draw,
+    recolor: swaps.map(([from, to]) => [hex(from), hex(to)]),
+  };
+}
+const pets = [
+  cody,
+  variant("pinky", "Pinky", "Cody in Rosa.", [["#cfd8e3", "#f9a8d4"], ["#8d99ae", "#c0558f"]]),
+  variant("minty", "Minty", "Cody in Mint.", [["#cfd8e3", "#99f6e4"], ["#8d99ae", "#3b9d8f"]]),
+  variant("sunny", "Sunny", "Cody in Gelb.", [["#cfd8e3", "#fde68a"], ["#8d99ae", "#c28a1d"]]),
+  variant("violet", "Violet", "Cody in Violett.", [["#cfd8e3", "#c4b5fd"], ["#8d99ae", "#6d5bb5"]]),
+];
+
 // ---------------------------------------------------------------- Ausgabe
 function build(pet) {
   const sheet = new Sheet(pet.states.length);
   pet.states.forEach((state, row) => {
     for (let f = 0; f < FRAMES; f++) pet.draw(sheet, state, row, f);
   });
+  for (const [from, to] of pet.recolor ?? []) {
+    for (let i = 0; i < sheet.buf.length; i += 4) {
+      if (sheet.buf[i] === from[0] && sheet.buf[i + 1] === from[1] && sheet.buf[i + 2] === from[2] && sheet.buf[i + 3] === 255) {
+        sheet.buf[i] = to[0];
+        sheet.buf[i + 1] = to[1];
+        sheet.buf[i + 2] = to[2];
+      }
+    }
+  }
   const dir = join(PETS_DIR, pet.id);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "sheet.png"), sheet.png());
@@ -242,7 +271,7 @@ function build(pet) {
   console.log(`✓ ${pet.id}: ${sheet.w}x${sheet.h}`);
 }
 
-build(cody);
+pets.forEach(build);
 
 // Index aller Pets (jeder Ordner mit pet.json)
 const index = readdirSync(PETS_DIR, { withFileTypes: true })

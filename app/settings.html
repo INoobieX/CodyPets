@@ -11,12 +11,20 @@
       <h1>CodyPets</h1>
 
       <section>
-        <h2>Pet auswählen</h2>
+        <h2>Lieblings-Pet</h2>
+        <p class="hint">Die erste Session bekommt das Lieblings-Pet, weitere Sessions bekommen andere Pets.</p>
         <div id="pets" class="grid"></div>
         <label class="row">
           Größe
           <input id="scale" type="range" min="3" max="7" step="1" />
           <span id="scaleVal"></span>
+        </label>
+        <label class="row">
+          Anordnung
+          <select id="layout">
+            <option value="row">Reihe nebeneinander (zusammen verschiebbar)</option>
+            <option value="single">Einzeln platzierbar (ein Fenster pro Session)</option>
+          </select>
         </label>
         <label class="row">
           <input id="autohide" type="checkbox" />
@@ -32,6 +40,10 @@
           <button data-test="Stop">fertig</button>
           <button data-test="StopFailure">Fehler</button>
           <button data-test="SessionEnd">zurücksetzen</button>
+        </div>
+        <div class="row buttons">
+          <button id="addSession">+ Test-Session</button>
+          <button id="endSessions">Test-Sessions beenden</button>
         </div>
       </section>
 

@@ -12,7 +12,10 @@ Stand: 2026-11-30. Diese Datei dient dazu, in einer neuen Session genau hier wei
 - **Stack:** Tauri 2 (Rust + Vite/TypeScript, kein Framework). Windows zuerst, macOS/Linux später.
 - **Grafik:** Pixel-Art-Sprites, per Skript generiert (`tools/gen-pets.mjs`). Frame 18×18, 4 Frames, 5 Zustände: `idle`, `working`, `waiting`, `done`, `error`.
 - **Anbindung:** Claude-Code-Hooks rufen ein Node-Skript auf, das per HTTP `POST 127.0.0.1:47821/event` an die App sendet. Verteilung später als Claude-Code-Plugin über einen GitHub-Marketplace, die App als Installer über GitHub Releases.
-- **Zustandslogik:** pro `session_id` ein Zustand, Priorität `waiting > error > working > done > idle`. „done“ fällt nach 20 s auf idle zurück, Klick aufs Pet quittiert.
+- **Zustandslogik:** pro `session_id` ein Zustand. „done“ fällt nach 20 s auf idle zurück, Klick aufs Pet quittiert nur dieses Pet.
+- **Ein Pet pro Session (Branch `feature/multi-pets`):** Jede Session bekommt ein eigenes Pet. Das Hauptfenster (`pet`, Slot 0) ist der Controller (`app/src/pet.ts`) und kennt alle Sessions. Zwei Anordnungen, umschaltbar in den Einstellungen: **Reihe** (alle Pets nebeneinander in einem Fenster, zusammen verschiebbar) und **Einzeln** (pro weitere Session ein Fenster `pet-N` über `index.html?slot=N`, Position pro Slot in `localStorage`). Slot-Breite wächst mit der Pet-Größe, nach Größenänderung werden überlappende Einzelfenster wieder nebeneinander gesetzt (`fixOverlaps`). Maximal 12 Sessions.
+- **Session-Name:** `plugin/scripts/notify.mjs` liest den automatischen Titel (`aiTitle`) aus den letzten 512 KB des Transkripts und sendet ihn als `session_title` mit. Bis es ihn gibt, gilt der Projektordner. Auf 32 Zeichen gekürzt (`MAX_NAME`), doppelte Namen werden nummeriert. Anzeige als Tooltip nach 0,6 s Hover. Manuelle Namen (`claude -n`) werden bewusst nicht gesondert behandelt.
+- **Pet-Zuordnung:** Die erste Session bekommt das Lieblings-Pet (Auswahl in den Einstellungen), weitere bekommen andere, noch freie Pets, danach wiederholen sie sich. Pets: Cody plus vier Farbvarianten (Pinky, Minty, Sunny, Violet) per Farbtausch in `tools/gen-pets.mjs`.
 
 ## Erledigt
 - [x] Git-Repo initialisiert, erster Commit `cec36a4`, auf GitHub gepusht, Tauri-Gerüst erzeugt und aufgeräumt.
@@ -24,6 +27,7 @@ Stand: 2026-11-30. Diese Datei dient dazu, in einer neuen Session genau hier wei
 - [x] Hooks erweitert: `PermissionRequest` (sofort „wartet“, `Notification` kommt 3–4 s später und wird bei „waiting“ ignoriert), `PreToolUse`/`PostToolUse`/`PostToolUseFailure`/`PermissionDenied` (zurück auf „arbeitet“).
 - [x] Position des Pets wird nach dem Verschieben gespeichert (Command `save_pet_position`), Klick-Schwelle für Drag auf 8 px.
 - [x] Sessions ohne Event werden aufgeräumt (30 min entfernt, „arbeitet/wartet“ nach 10 min auf idle).
+- [x] Mehrere Pets pro Session (siehe Entscheidungen), Test-Buttons „+ Test-Session“ und „Test-Sessions beenden“ in den Einstellungen.
 - [x] Pet-Fenster startet unsichtbar, erscheint mit der ersten Session und verschwindet nach der letzten (Checkbox in den Einstellungen, Standard an).
 
 ## Build-Stand (2026-11-30)
@@ -40,7 +44,7 @@ Linker-Problem gelöst: VS 2022 entfernt, in VS 2026 ist „Desktopentwicklung m
 ### 1. Zum Laufen bringen (MVP)
 - [x] Linker-Problem gelöst, `cargo check` und `npm run tauri dev` laufen.
 - [x] Rust-Code kompiliert ohne Fehler.
-- [~] Optik prüfen (grob ok): Sieht Cody in allen 5 Zuständen gut aus? Passt die Fenstergröße 220×190 zu den Größen 3–7×? Das Fenster ist fest, bei Skalierung 7 plus Sprechblase wird es knapp, also Fenster dynamisch skalieren oder Slider begrenzen.
+- [~] Optik prüfen (grob ok): Sieht Cody in allen 5 Zuständen gut aus? Passt die Fenstergröße 220×190 zu den Größen 3–7×? Das Fenster skaliert jetzt dynamisch (Slot-Breite und Höhe aus der Pet-Größe), mit Skalierung 7 prüfen.
 - [x] Transparenz und Always-on-top unter Windows 11 ok.
 - [x] Drag, Position merken und Always-on-top getestet (ok). Klick-Quittieren: Schwelle angepasst, erneut prüfen. Offen: Klick auf transparente Bereiche durchreichen?
 - [ ] Mit `curl` Events senden (Beispiel in der README), danach die Test-Buttons der Settings-GUI.
@@ -65,7 +69,9 @@ Linker-Problem gelöst: VS 2022 entfernt, in VS 2026 ist „Desktopentwicklung m
 - [ ] Autostart (`tauri-plugin-autostart`), Schalter in den Settings.
 - [ ] Sound bei „fertig“/„wartet“ (an/aus), optional Windows-Toast als Fallback.
 - [ ] Einstellungen zentral in Rust persistieren statt in `localStorage` (Pet, Größe, Sound, Autostart).
-- [ ] 2–4 weitere Pets (Katze, Geist …) in `tools/gen-pets.mjs`, Pet-Pack-Format in `docs/` beschreiben.
+- [ ] Echte weitere Pets (Katze, Geist …) mit eigener Figur statt Farbvarianten in `tools/gen-pets.mjs`, Pet-Pack-Format in `docs/` beschreiben.
+- [ ] Mehrere Pets: neue Einzelfenster erscheinen rechts neben dem Hauptfenster und können am Bildschirmrand aus dem Bild laufen (an Monitorgrenzen klemmen). Mit echten parallelen Claude-Sessions testen.
+- [ ] Einstellungen (Layout, Lieblings-Pet, Größe, Slot-Positionen) liegen noch in `localStorage`, später zentral in Rust persistieren.
 - [ ] Eigenes Tray-/App-Icon statt des Tauri-Standards.
 
 ### 5. Release
