@@ -1,0 +1,11 @@
+{
+  "name": "codypets-marketplace",
+  "owner": { "name": "Joshua Eder" },
+  "plugins": [
+    {
+      "name": "codypets",
+      "source": "./plugin",
+      "description": "Zeigt den Status von Claude Code als animiertes Desktop-Pet"
+    }
+  ]
+}

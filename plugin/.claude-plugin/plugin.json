@@ -1,0 +1,6 @@
+{
+  "name": "codypets",
+  "version": "0.1.0",
+  "description": "Zeigt den Status von Claude Code als animiertes Desktop-Pet (CodyPets).",
+  "author": { "name": "Joshua Eder" }
+}

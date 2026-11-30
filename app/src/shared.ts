@@ -1,0 +1,79 @@
+export type PetState = "idle" | "working" | "waiting" | "done" | "error";
+
+export interface PetManifest {
+  id: string;
+  name: string;
+  author?: string;
+  description?: string;
+  sheet: string;
+  frame: [number, number];
+  states: Record<string, { row: number; frames: number; fps: number }>;
+}
+
+export interface PetInfo {
+  id: string;
+  name: string;
+  author?: string;
+  description?: string;
+}
+
+/** Payload, den die Claude-Code-Hooks liefern (Felder laut Hook-Input von Claude Code). */
+export interface ClaudeEvent {
+  hook_event_name?: string;
+  session_id?: string;
+  cwd?: string;
+  message?: string;
+  [key: string]: unknown;
+}
+
+const PET_KEY = "codypets.pet";
+const SCALE_KEY = "codypets.scale";
+
+export function getSelectedPet(): string {
+  try {
+    return localStorage.getItem(PET_KEY) || "cody";
+  } catch {
+    return "cody";
+  }
+}
+
+export function setSelectedPet(id: string) {
+  try {
+    localStorage.setItem(PET_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getScale(): number {
+  try {
+    const v = Number(localStorage.getItem(SCALE_KEY));
+    return v >= 2 && v <= 10 ? v : 6;
+  } catch {
+    return 6;
+  }
+}
+
+export function setScale(v: number) {
+  try {
+    localStorage.setItem(SCALE_KEY, String(v));
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function loadIndex(): Promise<PetInfo[]> {
+  const res = await fetch("/index.json");
+  return res.json();
+}
+
+export async function loadPet(id: string): Promise<PetManifest> {
+  const res = await fetch(`/${id}/pet.json`);
+  if (!res.ok) throw new Error(`Pet ${id} nicht gefunden`);
+  return res.json();
+}
+
+export const EVENTS = {
+  claude: "claude-event",
+  petChanged: "pet-changed",
+} as const;

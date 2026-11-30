@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CodyPets – Einstellungen</title>
+    <link rel="stylesheet" href="/src/settings.css" />
+  </head>
+  <body>
+    <main>
+      <h1>CodyPets</h1>
+
+      <section>
+        <h2>Pet auswählen</h2>
+        <div id="pets" class="grid"></div>
+        <label class="row">
+          Größe
+          <input id="scale" type="range" min="3" max="7" step="1" />
+          <span id="scaleVal"></span>
+        </label>
+      </section>
+
+      <section>
+        <h2>Testen</h2>
+        <div class="row buttons">
+          <button data-test="UserPromptSubmit">arbeitet</button>
+          <button data-test="Notification">wartet</button>
+          <button data-test="Stop">fertig</button>
+          <button data-test="StopFailure">Fehler</button>
+          <button data-test="SessionEnd">zurücksetzen</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Verbindung zu Claude Code</h2>
+        <p id="status" class="status">Prüfe…</p>
+        <p class="hint">
+          Am einfachsten über das Plugin:
+          <code>/plugin marketplace add &lt;user&gt;/CodyPets</code> und
+          <code>/plugin install codypets</code>.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>

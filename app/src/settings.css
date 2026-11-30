@@ -1,0 +1,152 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7fb;
+  --card: #ffffff;
+  --text: #1f2333;
+  --muted: #6b7185;
+  --border: #dfe2ec;
+  --accent: #4f6bed;
+  --ok: #1a9d5b;
+  --bad: #d64545;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14161f;
+    --card: #1d2030;
+    --text: #e8eaf3;
+    --muted: #9aa0b8;
+    --border: #2d3148;
+    --accent: #7b92ff;
+    --ok: #4ade80;
+    --bad: #f87171;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+
+main {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 20px 20px 32px;
+}
+
+h1 {
+  font-size: 22px;
+  margin: 0 0 16px;
+}
+
+h2 {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+
+section {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pet {
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 6px 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  font: inherit;
+}
+
+.pet:hover {
+  border-color: var(--muted);
+}
+
+.pet.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.pet .preview {
+  margin: 0 auto 6px;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.pet .name {
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.row input[type="range"] {
+  flex: 1;
+}
+
+.buttons {
+  flex-wrap: wrap;
+}
+
+button[data-test] {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+
+button[data-test]:hover {
+  border-color: var(--accent);
+}
+
+.status {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.status.ok {
+  color: var(--ok);
+}
+
+.status.bad {
+  color: var(--bad);
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+code {
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
