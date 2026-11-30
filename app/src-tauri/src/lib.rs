@@ -1,5 +1,7 @@
+mod config;
+
+use config::config_dir;
 use std::io::Read;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
@@ -33,25 +35,6 @@ fn toggle_pet(app: &AppHandle) {
 const MAX_BODY: usize = 256 * 1024;
 /// Gleichzeitig bearbeitete Anfragen; weitere bekommen 503 (schützt vor hängenden Clients).
 const MAX_ACTIVE: usize = 16;
-
-/// Konfigurationsordner der App (hier liegt das Token, das auch das Hook-Skript liest).
-fn config_dir() -> Option<PathBuf> {
-    #[cfg(windows)]
-    {
-        std::env::var_os("APPDATA").map(|p| PathBuf::from(p).join("CodyPets"))
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support/CodyPets"))
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .map(|p| p.join("CodyPets"))
-    }
-}
 
 /// Liest das Zugriffs-Token oder legt es (zufällig, 256 Bit) neu an.
 fn load_or_create_token() -> Option<String> {
@@ -162,6 +145,21 @@ fn event_port() -> u16 {
     EVENT_PORT
 }
 
+/// Ist der Start mit Windows (bzw. Login) eingerichtet?
+#[tauri::command]
+fn autostart_enabled(app: AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+/// Start mit Windows ein-/ausschalten. Die App startet dann mit --background (unsichtbar im Tray).
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let launch = app.autolaunch();
+    if enabled { launch.enable() } else { launch.disable() }.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn save_pet_position(app: AppHandle) {
     use tauri_plugin_window_state::{AppHandleExt, StateFlags};
@@ -171,9 +169,12 @@ fn save_pet_position(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            // Zweiter Start (z. B. durch den Hook-Client): nur die Einstellungen zeigen.
-            show_settings(app);
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Zweiter Start durch den Nutzer (Startmenü): Einstellungen zeigen.
+            // Der Hook startet die App mit --background und soll nichts aufpoppen lassen.
+            if !args.iter().any(|a| a == "--background") {
+                show_settings(app);
+            }
         }))
         .plugin(
             tauri_plugin_window_state::Builder::default()
@@ -184,7 +185,11 @@ pub fn run() {
                 ])
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![event_port, save_pet_position])
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--background"]),
+        ))
+        .invoke_handler(tauri::generate_handler![event_port, save_pet_position, autostart_enabled, set_autostart])
         .setup(|app| {
             let handle = app.handle().clone();
 
@@ -217,6 +222,12 @@ pub fn run() {
                     }
                 })
                 .build(app)?;
+
+            // Normaler Start (Startmenü, Installer): Einstellungen zeigen, damit man sieht, dass die App läuft.
+            // Der Hook startet mit --background: dann bleibt die App unsichtbar im Tray, bis eine Session läuft.
+            if !std::env::args().any(|a| a == "--background") {
+                show_settings(app.handle());
+            }
 
             spawn_event_server(handle);
             Ok(())

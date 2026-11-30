@@ -4,7 +4,21 @@ Ein kleines Pixel-Art-Pet, das auf deinem Desktop sitzt und dir Bescheid gibt, w
 
 Das Pet liegt immer im Vordergrund, lässt sich frei verschieben und reagiert live auf das, was in deinen Claude-Code-Sitzungen passiert. So kannst du in Ruhe etwas anderes tun, statt die Konsole im Auge zu behalten.
 
-> Status: Frühe Entwicklung (MVP in Arbeit). Siehe [STATUS.md](STATUS.md).
+> Status: Frühe Version (nur Windows). Siehe [STATUS.md](STATUS.md).
+
+## Installation (Windows)
+
+1. **App installieren:** Auf der Seite [Releases](https://github.com/INoobieX/CodyPets/releases) die Datei `CodyPets_<Version>_x64-setup.exe` herunterladen und ausführen. Du brauchst weder Node noch Rust noch .NET, und keine Administratorrechte. Windows zeigt beim ersten Start vielleicht „Der Computer wurde durch Windows geschützt“, weil der Installer noch nicht signiert ist: **Weitere Informationen → Trotzdem ausführen**.
+2. **Plugin in Claude Code installieren** (einmalig):
+   ```
+   /plugin marketplace add INoobieX/CodyPets
+   /plugin install codypets --marketplace INoobieX/CodyPets
+   ```
+3. **Terminal einmal neu öffnen**, damit Claude Code den neuen PATH-Eintrag (`codypets-hook`) sieht.
+
+Ab dann startet sich CodyPets mit jeder Claude-Code-Session von selbst: Das Pet erscheint, wenn eine Session beginnt, und verschwindet, wenn die letzte endet.
+
+Deinstallieren: Windows-Einstellungen → Apps → CodyPets. Das Plugin entfernst du mit `/plugin uninstall codypets`.
 
 ## Was es kann
 
@@ -15,7 +29,7 @@ Das Pet liegt immer im Vordergrund, lässt sich frei verschieben und reagiert li
 | ist fertig | jubelt, Sprechblase „Projektname: fertig!“ |
 | bricht mit Fehler ab | schaut betreten (Fehler-Zustand) |
 
-- **Mehrere Sitzungen:** Pro Claude-Session wird ein Zustand geführt. Das Pet zeigt den wichtigsten (wartet > Fehler > arbeitet > fertig) und nennt den Projektordner.
+- **Mehrere Sitzungen:** Pro Claude-Session wird ein Zustand geführt. Jede Session bekommt ein eigenes Pet (in einer Reihe oder als einzelne Fenster). Der Name der Session erscheint, wenn du kurz über das Pet hoverst.
 - **Klick aufs Pet** quittiert „fertig“, „Fehler“ und „wartet“. Ziehen verschiebt es, die Position wird gespeichert.
 - **Tray-Icon** mit Menü: Einstellungen, Pet ein-/ausblenden, Beenden.
 - **Einstellungs-GUI:** Pet aussuchen, Größe ändern, Zustände testen, Verbindungsstatus zu Claude Code ansehen.
@@ -24,37 +38,30 @@ Das Pet liegt immer im Vordergrund, lässt sich frei verschieben und reagiert li
 ## So funktioniert es
 
 ```
-Claude Code ──Hook──▶ notify.mjs ──HTTP POST──▶ CodyPets-App (127.0.0.1:47821)
- (Stop, Notification,   (winziger Client,          │
-  UserPromptSubmit …)    startet App bei Bedarf)   ▼
+Claude Code ──Hook──▶ codypets-hook ──HTTP POST──▶ CodyPets-App (127.0.0.1:47821)
+ (Stop, Notification,   (kleines Programm,           │
+  UserPromptSubmit …)    startet App bei Bedarf)    ▼
                                            Pet-Fenster + Tray + Settings
 ```
 
-1. Claude Code ruft bei Events (Hooks) ein kleines Skript auf und übergibt JSON per stdin (`session_id`, `cwd`, Event-Name …).
-2. Das Skript schickt das Event an die lokale App. Der Server lauscht nur auf Loopback.
+1. Claude Code ruft bei Events (Hooks) das kleine Programm `codypets-hook` auf und übergibt JSON per stdin (`session_id`, `cwd`, Event-Name …). Es wird mit der App installiert und liegt im PATH.
+2. Das Programm schickt das Event mit einem Token an die lokale App und startet sie bei `SessionStart`, falls sie nicht läuft. Der Server lauscht nur auf Loopback.
 3. Die App wertet die Events pro Session aus und animiert das Pet.
 
-Die Installation soll später über ein Claude-Code-Plugin laufen:
-
-```
-/plugin marketplace add <user>/CodyPets
-/plugin install codypets
-```
-
-Das Plugin bringt die Hooks mit. Die Desktop-App kommt als Installer über GitHub Releases.
+Das Plugin (Ordner `plugin/`) bringt nur die Hook-Konfiguration mit. Die App und das Hook-Programm kommen mit dem Installer.
 
 ## Projektstruktur
 
 ```
 CodyPets/
 ├─ app/                 Tauri-2-App (Rust-Kern + Web-UI mit Vite/TypeScript)
-│  ├─ src-tauri/        Tray, Fenster, Event-Server (tiny_http), Single-Instance
+│  ├─ src-tauri/        Tray, Fenster, Event-Server (tiny_http), Single-Instance, Hook-Programm (src/bin)
 │  ├─ src/              Pet-Renderer (pet.ts) und Settings-GUI (settings.ts)
 │  ├─ index.html        Pet-Fenster (transparent, always on top)
 │  └─ settings.html     Einstellungsfenster
 ├─ pets/                Pet-Packs (cody/ mit pet.json + sheet.png, index.json)
 ├─ tools/gen-pets.mjs   Generiert die Pixel-Art-Sprites per Skript
-├─ plugin/              Claude-Code-Plugin mit Hooks (geplant)
+├─ plugin/              Claude-Code-Plugin mit Hooks
 └─ STATUS.md            Aktueller Stand und nächste Schritte
 ```
 
@@ -68,6 +75,10 @@ cd app
 npm install
 npm run tauri dev              # App starten
 ```
+
+Das Plugin braucht `codypets-hook` im PATH. Zum Entwickeln einmal `cargo build --bin codypets-hook` ausführen und `appsrc-tauri	argetdebug` in den PATH aufnehmen. Dann `claude --plugin-dir ./plugin`.
+
+Installer bauen: `cd app; npm run tauri build` (Ergebnis unter `app/src-tauri/target/release/bundle/nsis`). Ein Release entsteht automatisch, wenn du ein Tag `v*` pushst (GitHub Action `.github/workflows/release.yml`).
 
 Event von Hand senden (zum Testen ohne Claude Code):
 
@@ -89,4 +100,4 @@ Ein Pet ist ein Ordner in `pets/<id>/`:
 
 ## Lizenz
 
-Noch offen.
+MIT, siehe [LICENSE](LICENSE).
