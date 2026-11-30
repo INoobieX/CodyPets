@@ -72,6 +72,12 @@ fn event_port() -> u16 {
     EVENT_PORT
 }
 
+#[tauri::command]
+fn save_pet_position(app: AppHandle) {
+    use tauri_plugin_window_state::{AppHandleExt, StateFlags};
+    let _ = app.save_window_state(StateFlags::POSITION);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -85,7 +91,7 @@ pub fn run() {
                 .with_denylist(&["settings"])
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![event_port])
+        .invoke_handler(tauri::generate_handler![event_port, save_pet_position])
         .setup(|app| {
             let handle = app.handle().clone();
 

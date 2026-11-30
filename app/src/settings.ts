@@ -2,10 +2,12 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import {
   EVENTS,
+  getAutoHide,
   getScale,
   getSelectedPet,
   loadIndex,
   loadPet,
+  setAutoHide,
   setScale,
   setSelectedPet,
   type ClaudeEvent,
@@ -62,6 +64,10 @@ scaleEl.addEventListener("input", async () => {
   scaleVal.textContent = `${scaleEl.value}×`;
   await emit("scale-changed");
 });
+
+const autoHideEl = document.getElementById("autohide") as HTMLInputElement;
+autoHideEl.checked = getAutoHide();
+autoHideEl.addEventListener("change", () => setAutoHide(autoHideEl.checked));
 
 // ------------------------------------------------------------------ Test-Buttons
 document.querySelectorAll<HTMLButtonElement>("button[data-test]").forEach((b) => {

@@ -1,7 +1,9 @@
 import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   EVENTS,
+  getAutoHide,
   getScale,
   getSelectedPet,
   loadPet,
@@ -115,12 +117,48 @@ function render() {
   }
 }
 
+/** Pet nur zeigen, solange eine Session offen ist (wenn eingestellt). */
+let hadSessions = false;
+function updateVisibility() {
+  const win = getCurrentWindow();
+  if (sessions.size > 0) {
+    hadSessions = true;
+    win.show().catch(() => {});
+  } else if (hadSessions && getAutoHide()) {
+    hadSessions = false;
+    win.hide().catch(() => {});
+  }
+}
+
+/** Sessions ohne Lebenszeichen (z. B. Terminal hart geschlossen) aufräumen. */
+const SESSION_TTL = 30 * 60_000;
+const BUSY_TTL = 10 * 60_000;
+window.setInterval(() => {
+  const now = Date.now();
+  let changed = false;
+  for (const [id, s] of sessions) {
+    const age = now - s.ts;
+    if (age > SESSION_TTL) {
+      sessions.delete(id);
+      changed = true;
+    } else if (age > BUSY_TTL && (s.state === "working" || s.state === "waiting")) {
+      s.state = "idle";
+      changed = true;
+    }
+  }
+  if (changed) {
+    render();
+    updateVisibility();
+  }
+}, 30_000);
+
 function onClaudeEvent(e: ClaudeEvent) {
   const id = e.session_id ?? "default";
   const cwd = e.cwd ?? sessions.get(id)?.cwd ?? "";
   const prev = sessions.get(id);
   const base = { cwd, message: "", ts: Date.now() };
 
+  if (e.hook_event_name !== "SessionEnd") hadSessions = true;
   switch (e.hook_event_name) {
     case "SessionStart":
       sessions.set(id, { ...base, state: "idle" });
@@ -128,7 +166,21 @@ function onClaudeEvent(e: ClaudeEvent) {
     case "UserPromptSubmit":
       sessions.set(id, { ...base, state: "working" });
       break;
+    case "PermissionRequest":
+      sessions.set(id, { ...base, state: "waiting", message: typeof e.tool_name === "string" ? `${e.tool_name} erlauben?` : "" });
+      break;
+    case "PreToolUse":
+    case "PostToolUse":
+    case "PostToolUseFailure":
+    case "PermissionDenied":
+      // Jedes Tool-Ereignis nach einer Abfrage heißt: Claude arbeitet weiter (auch nach "Ablehnen").
+      // Die Reihenfolge PreToolUse -> PermissionRequest bleibt korrekt: "waiting" kommt danach.
+      if (prev?.state === "error") return;
+      sessions.set(id, { ...base, state: "working" });
+      break;
     case "Notification":
+      // Permission-Abfragen meldet schon PermissionRequest (sofort); Notification kommt 3-4 s später.
+      if (prev?.state === "waiting") return;
       sessions.set(id, { ...base, state: "waiting", message: typeof e.message === "string" ? e.message : "" });
       break;
     case "Stop":
@@ -145,6 +197,7 @@ function onClaudeEvent(e: ClaudeEvent) {
       return;
   }
   render();
+  updateVisibility();
 }
 
 /** Klick auf das Pet = "gesehen": done/error/waiting werden quittiert. */
@@ -166,7 +219,7 @@ spriteEl.addEventListener("mousedown", (ev) => {
 });
 window.addEventListener("mousemove", (ev) => {
   if (!down || dragging || !(ev.buttons & 1)) return;
-  if (Math.hypot(ev.screenX - down.x, ev.screenY - down.y) > 4) {
+  if (Math.hypot(ev.screenX - down.x, ev.screenY - down.y) > 8) {
     dragging = true;
     getCurrentWindow().startDragging();
   }
@@ -176,10 +229,21 @@ window.addEventListener("mouseup", () => {
   down = null;
 });
 
+// Position merken: nach dem Verschieben (entprellt) in Rust speichern.
+let moveTimer: number | undefined;
+getCurrentWindow().onMoved(() => {
+  window.clearTimeout(moveTimer);
+  moveTimer = window.setTimeout(() => invoke("save_pet_position").catch(() => {}), 400);
+});
+
 // ------------------------------------------------------------------ Start
 listen<ClaudeEvent>(EVENTS.claude, (ev) => onClaudeEvent(ev.payload));
 listen<string>(EVENTS.petChanged, (ev) => selectPet(ev.payload));
 window.addEventListener("storage", () => applySprite());
 listen("scale-changed", () => applySprite());
+
+// Das Pet-Fenster startet unsichtbar (tauri.conf.json) und erscheint mit der ersten Session.
+// Ist "automatisch ausblenden" aus, ist es von Anfang an sichtbar.
+if (!getAutoHide()) getCurrentWindow().show().catch(() => {});
 
 selectPet(getSelectedPet());

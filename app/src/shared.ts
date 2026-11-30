@@ -62,6 +62,25 @@ export function setScale(v: number) {
   }
 }
 
+const AUTOHIDE_KEY = "codypets.autohide";
+
+/** Pet ausblenden, sobald keine Claude-Code-Session mehr offen ist (Standard: an). */
+export function getAutoHide(): boolean {
+  try {
+    return localStorage.getItem(AUTOHIDE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setAutoHide(v: boolean) {
+  try {
+    localStorage.setItem(AUTOHIDE_KEY, v ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function loadIndex(): Promise<PetInfo[]> {
   const res = await fetch("/index.json");
   return res.json();
