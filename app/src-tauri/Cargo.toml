@@ -1,6 +1,6 @@
 [package]
 name = "codypets"
-version = "0.1.0"
+version = "0.1.1"
 description = "Ein Desktop-Pet, das dir sagt, wenn Claude Code fertig ist."
 authors = ["CodyPets"]
 edition = "2024"
